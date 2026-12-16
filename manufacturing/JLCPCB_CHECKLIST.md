@@ -7,15 +7,15 @@
 ## 方式 A：从现有 KiCad 9 工程发嘉立创打板
 
 ### 1. 仅打光板（PCB 打样）
-1. **先完成 PCB 最终收尾**：在 KiCad 9 中打开 `kicad/esp32s3_epaper_devboard.kicad_pcb`，补齐剩余 **7 根信号飞线**（`/EPD_VGH`、`/EPD_VGL`、`GPIO17`、`GPIO38`、`GPIO47`、`VSYS`）与 **2 处顶层 GND 孤岛**，并将 `+5V` 走线微调至满足 `≥ 0.20 mm` Power 网络类间距（当前为 `0.19 mm` 触发 15 条规则告警），按 `B` 重铺铜后跑 DRC 确认 **0 错误 / 0 未连接**。
-2. 重新运行生产导出脚本：
+1. **PCB 终检状态**：[esp32s3_epaper_devboard.kicad_pcb](../kicad/esp32s3_epaper_devboard.kicad_pcb) 已通过 `kicad-cli pcb drc --severity-all --all-track-errors` 全量校验：**0 错误 / 0 未连接 / 0 原理图一致性差异**（100% 布通，双面 GND 覆铜及缝合过孔全连通）。
+2. 如修改过 PCB，重新运行生产导出脚本即可一键刷新全部打样与导入包：
    ```bash
    ~/.gemini/antigravity/plugin_data/cad/venv/bin/python kicad/export_manufacturing.py
    ```
-3. 将 `manufacturing/gerbers_jlcpcb.zip` 上传到 [嘉立创下单页面](https://www.jlc.com/)：
+3. 将 `manufacturing/gerbers_jlcpcb.zip` 直接上传到 [嘉立创下单页面](https://www.jlc.com/)：
    - 板子尺寸：`82.0 × 50.0 mm` · 层数：`2 层` · 板厚：`1.6 mm`
-   - 最小线宽/线距：`0.15 mm / 0.15 mm`（≥ 6 mil，免费标准工艺）
-   - 最小过孔：`0.30 mm 钻孔 / 0.55 mm 外径`（已把 ESP32-S3 散热过孔统一升级为 `0.30 mm` 避免小孔加价）
+   - 最小线宽/线距：`0.15 mm / 0.20 mm`（默认网络类间距 `≥ 0.20 mm`，免费标准工艺）
+   - 最小过孔：`0.30 mm 钻孔 / 0.60 mm 外径`（焊环 `0.15 mm`，免费标准工艺，ESP32-S3 散热过孔已统一为 `0.30 mm`）
 
 ### 2. 如需嘉立创 SMT 贴片（核心器件实时校核表）
 
@@ -43,7 +43,7 @@
 | `SW4` | `DS-02R` (2-bit 2.54mm) | DIP 2P | **`C2985910`**（贴片版 `C40735`） | Extended | 墨水屏 RESE `0.47Ω / 3.0Ω` 切换 |
 
 > **SMT 下单前必查 3 件事**：
-> 1. 在 `bom_jlcpcb.csv` 中补全 `LCSC Part #` 列（所有 `0603/0805` 阻容优先选嘉立创 **Basic 基础库** 省换料费）。
+> 1. `bom_jlcpcb.csv` 已预填 18 类核心器件的实测有效 `LCSC Part #` 列（剩余常规 `0603/0805` 阻容与按键在嘉立创网页端优先选 **Basic 基础库** 即可省换料费）。
 > 2. 上传 `bom_jlcpcb.csv` + `cpl_jlcpcb.csv` 后，**务必在嘉立创网页端「贴片 3D 预览」逐颗核对旋转角**（重点：`U1` 天线朝右、`U2` 1 脚圆点、`J1` 开口朝左、`D1..D6` 阴极丝印与 `Q1..Q5` 方向）。
 > 3. `J4 / J6 / J7` 2.54mm 排针建议勾选 **不贴片（手工焊接）** 以免插件费。
 
@@ -54,7 +54,7 @@
 已打包好可直接导入的压缩包：`manufacturing/kicad_project_for_lceda_import.zip`。
 1. 打开 **嘉立创EDA专业版**（支持默认 `HALF_OFFLINE` 半离线免登录模式）→ **文件 → 导入 → KiCad**。
 2. 选择 `manufacturing/kicad_project_for_lceda_import.zip`，一次性导入原理图 + PCB。
-3. 导入后建议补齐剩余 7 根飞线，并用 **「绑定立创商城器件」** 替换关键元件，避免封装/方向偏差。
+3. 导入后已自带完整连通布线（0 未连接），可按需用 **「绑定立创商城器件」** 替换关键元件，避免封装/方向偏差。
 
 ---
 

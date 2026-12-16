@@ -29,7 +29,7 @@
 | **原理图 ERC** | `kicad-cli sch erc` (KiCad 9.0.8) | ✅ **0 错误**（72 个器件封装全量校验通过） |
 | **电源与信号仿真** | `ngspice 45.2` (`power_sim/*.cir`) | ✅ **全部通过**（3.3V Buck / 5V Boost / VBAT 分压 / 400kHz I2C `199.2 ns`） |
 | **3D 打印外壳** | Build123d + STEP 干涉/壁厚检查 | ✅ **通过**（`2.8 mm` 加厚壁，0 干涉，已翻转 `enclosure_top_print_ready.stl` 免支撑打印） |
-| **KiCad PCB DRC** | `kicad-cli pcb drc` (KiCad 9.0.8) | ⚠️ **待收尾**：0 封装重叠 / 0 短路 / 0 钻孔报错；余 7 根信号飞线 + 2 处 F.Cu GND 孤岛 + 1 条 `+5V` 走线 `0.19 mm` 间距告警 |
+| **KiCad PCB DRC** | `kicad-cli pcb drc` (KiCad 9.0.8) | ✅ **已通过**：**0 错误 / 0 未连接 / 0 原理图差异**（全板 100% 连通，双面 GND 铺铜 + 缝合过孔，`0.60/0.30 mm` 免费标准过孔，仅余 8 条板边接插件 `J2/J3` 悬出丝印正常提示） |
 | **立创商城料号校验** | `lceda-pro 4.1.128` 实时系统库 | ✅ **18 类核心器件已全部实测验真**（详见 [JLCPCB_CHECKLIST.md](manufacturing/JLCPCB_CHECKLIST.md)） |
 
 ---

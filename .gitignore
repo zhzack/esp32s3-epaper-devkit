@@ -19,3 +19,8 @@ _autosave-*
 *.raw
 .DS_Store
 Thumbs.db
+
+# Large native JLCEDA 3D STEP exports (>40MB; regenerate locally from .eprj3)
+lceda_native/*.step
+lceda_native_rev2/*.step
+
