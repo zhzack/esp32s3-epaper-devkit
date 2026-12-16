@@ -1,0 +1,13 @@
+* ESP32-S3 DevBoard: 3.3V_SYS Sync Buck Converter (4.2V -> 3.3V @ 1.0A, 1.5MHz)
+Vin in 0 DC 4.2000
+Vpwm sw 0 PULSE(0 4.2000 0 10n 10n 0.5238u 0.6667u)
+L1 sw lx 2.2000u
+Rdcr lx out 0.03
+Resr out c_n 0.01
+Cout c_n 0 22.0000u IC=3.3000
+Rload out 0 3.3000
+.tran 0.0333u 200.00u UIC
+.meas tran vout_avg AVG v(out) FROM=150.00u TO=200.00u
+.meas tran vout_pp PP v(out) FROM=150.00u TO=200.00u
+.meas tran il_peak MAX i(L1) FROM=150.00u TO=200.00u
+.end

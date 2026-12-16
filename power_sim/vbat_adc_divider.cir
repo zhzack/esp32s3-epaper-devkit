@@ -1,0 +1,11 @@
+* ESP32-S3 DevBoard: Switched VBAT ADC Divider (4.2V -> 2.1V, 20k/20k + 100nF)
+Vin in 0 DC 4.2
+Rtop in out 20000
+Rbot out 0 20000
+Cfilt out 0 100n
+.op
+.control
+op
+print v(out)
+.endc
+.end

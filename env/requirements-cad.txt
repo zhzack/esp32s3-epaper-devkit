@@ -1,0 +1,24 @@
+# Pinned permissive Python 3.12 CAD / ECAD stack (GemCAD + Build123d + KiCad + EasyEDA)
+# Requires Python 3.10 - 3.13 (recommended: Python 3.12 via `uv`)
+build123d==0.12.0
+cadquery-ocp==7.9.3.1.1
+cadquery==2.8.0
+bd_warehouse==0.4.0
+ezdxf==1.4.4
+trimesh==5.1.1
+manifold3d==3.5.4
+coacd==1.0.14
+pyvista==0.49.0
+numpy==2.2.6
+scipy==1.15.3
+matplotlib==3.10.9
+shapely==2.1.2
+pillow==12.3.0
+rtree==1.4.1
+networkx==3.4.2
+pypdf==7.3.1
+pypdfium2==5.15.2
+kiutils==1.4.8
+skidl==2.0.1
+kinparse==1.2.3
+easyeda2kicad

@@ -1,0 +1,10 @@
+* ESP32-S3 DevBoard: I2C 400kHz Fast-Mode Pull-Up Verification (4.7k, 50pF)
+Vdd vdd 0 DC 3.3
+Rp vdd sda 4700
+Cbus sda 0 50p
+Vctrl ctrl 0 PULSE(5 0 20n 2n 2n 10u 20u)
+Sdrv sda 0 ctrl 0 SWMOD
+.model SWMOD SW(Ron=10 Roff=10Meg Vt=2.5)
+.tran 1n 1410.0n
+.meas tran t_rise_s TRIG v(sda) VAL=0.9900 RISE=1 TARG v(sda) VAL=2.3100 RISE=1
+.end

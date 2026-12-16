@@ -1,0 +1,27 @@
+* ESP32-S3 DevBoard: 5V_OUT Synchronous Boost Converter (3.7V LiPo -> 5.0V @ 1.0A, 1MHz)
+* Uses true Ngspice complementary synchronous switches (TPS61023-class Ron=50mOhm)
+Vin in 0 DC 3.7000
+L1 in sw 2.2000u
+Rdcr sw sw_int 0.035
+
+* Complementary gate drive (D = 0.295, T = 1.0us, 20ns dead-time)
+Vgate_ls g_ls 0 PULSE(0 5 0 5n 5n 0.295u 1.000u)
+Vgate_hs g_hs 0 PULSE(5 0 0 5n 5n 0.315u 1.000u)
+
+Sls sw_int 0 g_ls 0 SW_FET
+Shs sw_int out g_hs 0 SW_FET
+.model SW_FET SW(Ron=0.05 Roff=1Meg Vt=2.5)
+
+* Body diode during dead-time (Ngspice standard Schottky parameters)
+Dbody sw_int out D_SCHOTTKY
+.model D_SCHOTTKY D(IS=1e-5 N=1.05 RS=0.08 BV=30)
+
+Resr out c_n 0.01
+Cout c_n 0 44.0u IC=5.0000
+Rload out 0 5.0000
+
+.tran 0.02u 300.0u UIC
+.meas tran vout_avg AVG v(out) FROM=220.0u TO=300.0u
+.meas tran vout_pp PP v(out) FROM=220.0u TO=300.0u
+.meas tran il_peak MAX i(L1) FROM=220.0u TO=300.0u
+.end

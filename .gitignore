@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# KiCad temporary / backup files
+*-backups/
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.kicad_prl
+*.lck
+fp-info-cache
+_autosave-*
+
+# Spice / CAD scratch
+*.log
+*.raw
+.DS_Store
+Thumbs.db

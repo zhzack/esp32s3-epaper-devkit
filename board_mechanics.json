@@ -1,0 +1,168 @@
+{
+  "project": "esp32s3-epaper-devkit",
+  "revision": "rev1.0",
+  "units": "mm",
+  "pcb": {
+    "width_mm": 82.0,
+    "height_mm": 50.0,
+    "thickness_mm": 1.6,
+    "corner_radius_mm": 2.5,
+    "layers": 2
+  },
+  "mounting_holes": [
+    {"id": "MH1", "x": 4.0, "y": 4.0, "drill_d": 2.7, "keepout_d": 5.5, "fastener": "M2.5"},
+    {"id": "MH2", "x": 70.4, "y": 4.0, "drill_d": 2.7, "keepout_d": 5.5, "fastener": "M2.5"},
+    {"id": "MH3", "x": 4.0, "y": 46.0, "drill_d": 2.7, "keepout_d": 5.5, "fastener": "M2.5"},
+    {"id": "MH4", "x": 70.4, "y": 46.0, "drill_d": 2.7, "keepout_d": 5.5, "fastener": "M2.5"}
+  ],
+  "components": [
+    {
+      "ref": "U1",
+      "name": "ESP32-S3-WROOM-1-N16R8",
+      "x": 69.25, "y": 25.0,
+      "size_x": 25.5, "size_y": 18.0, "height_z": 3.2,
+      "edge": "right",
+      "notes": "PCB antenna occupies X=75.5..82.0; flush with right PCB edge, copper keepout beneath antenna"
+    },
+    {
+      "ref": "J1",
+      "name": "USB-C_16P",
+      "x": 3.5, "y": 25.0,
+      "size_x": 9.0, "size_y": 8.94, "height_z": 3.26,
+      "edge": "left",
+      "enclosure_cutout": {"face": "left", "center_y": 25.0, "width": 10.6, "height": 4.6, "z_above_pcb": 1.63}
+    },
+    {
+      "ref": "J2",
+      "name": "JST_PH2.0_2P_RA",
+      "x": 4.0, "y": 36.5,
+      "size_x": 8.0, "size_y": 6.0, "height_z": 4.5,
+      "edge": "left",
+      "enclosure_cutout": {"face": "left", "center_y": 36.5, "width": 8.0, "height": 5.8, "z_above_pcb": 2.25}
+    },
+    {
+      "ref": "SW3",
+      "name": "PWR_SLIDE_SW",
+      "x": 3.5, "y": 13.5,
+      "size_x": 7.0, "size_y": 3.5, "height_z": 3.5,
+      "edge": "left",
+      "enclosure_cutout": {"face": "left", "center_y": 13.5, "width": 6.0, "height": 3.8, "z_above_pcb": 1.75}
+    },
+    {
+      "ref": "J3",
+      "name": "FPC_24P_0.5mm_EPD",
+      "x": 38.0, "y": 45.5,
+      "size_x": 16.5, "size_y": 5.8, "height_z": 2.2,
+      "edge": "top",
+      "enclosure_cutout": {"face": "top", "center_x": 38.0, "width": 18.0, "height": 3.0, "z_above_pcb": 1.5}
+    },
+    {
+      "ref": "SW4",
+      "name": "DIP_2P_RESE_0R47_3R",
+      "x": 54.5, "y": 45.5,
+      "size_x": 6.0, "size_y": 5.5, "height_z": 3.5,
+      "edge": "top",
+      "enclosure_cutout": {"face": "lid_top", "center_x": 54.5, "center_y": 45.5, "width": 7.2, "height": 6.6}
+    },
+    {
+      "ref": "J5",
+      "name": "QWIIC_SH1.0_4P_I2C",
+      "x": 14.5, "y": 46.0,
+      "size_x": 6.0, "size_y": 4.8, "height_z": 3.0,
+      "edge": "top",
+      "enclosure_cutout": {"face": "top", "center_x": 14.5, "width": 7.6, "height": 4.2, "z_above_pcb": 1.5}
+    },
+    {
+      "ref": "J6",
+      "name": "HDR_1x2_5V_OUT",
+      "x": 23.0, "y": 46.0,
+      "size_x": 5.08, "size_y": 2.54, "height_z": 8.5,
+      "edge": "top",
+      "enclosure_cutout": {"face": "lid_top", "center_x": 23.0, "center_y": 46.0, "width": 6.6, "height": 4.0}
+    },
+    {
+      "ref": "J7",
+      "name": "HDR_1x14_GPIO_DEBUG",
+      "x": 25.51, "y": 4.0,
+      "size_x": 35.56, "size_y": 2.54, "height_z": 8.5,
+      "edge": "bottom",
+      "enclosure_cutout": {"face": "lid_top", "center_x": 25.51, "center_y": 4.0, "width": 37.2, "height": 4.2}
+    },
+    {
+      "ref": "J4",
+      "name": "HDR_1x8_SPI_TFT",
+      "x": 55.39, "y": 4.0,
+      "size_x": 20.32, "size_y": 2.54, "height_z": 8.5,
+      "edge": "bottom",
+      "enclosure_cutout": {"face": "lid_top", "center_x": 55.39, "center_y": 4.0, "width": 22.0, "height": 4.2}
+    },
+    {
+      "ref": "SW1",
+      "name": "TACT_RST",
+      "x": 15.0, "y": 11.5,
+      "size_x": 4.5, "size_y": 3.5, "height_z": 2.5,
+      "edge": "internal"
+    },
+    {
+      "ref": "SW2",
+      "name": "TACT_BOOT",
+      "x": 15.0, "y": 17.5,
+      "size_x": 4.5, "size_y": 3.5, "height_z": 2.5,
+      "edge": "internal"
+    },
+    {
+      "ref": "U2",
+      "name": "TP4056_CHARGER",
+      "x": 17.0, "y": 35.5,
+      "size_x": 5.0, "size_y": 6.0, "height_z": 1.75,
+      "edge": "internal"
+    },
+    {
+      "ref": "U3",
+      "name": "SY8089_3V3_BUCK",
+      "x": 24.5, "y": 29.5,
+      "size_x": 3.0, "size_y": 3.0, "height_z": 1.45,
+      "edge": "internal"
+    },
+    {
+      "ref": "L1",
+      "name": "IND_2u2_3V3",
+      "x": 30.0, "y": 29.5,
+      "size_x": 4.0, "size_y": 4.0, "height_z": 2.0,
+      "edge": "internal"
+    },
+    {
+      "ref": "U4",
+      "name": "TPS61023_5V_BOOST",
+      "x": 24.5, "y": 36.5,
+      "size_x": 3.0, "size_y": 3.0, "height_z": 1.2,
+      "edge": "internal"
+    },
+    {
+      "ref": "L2",
+      "name": "IND_2u2_5VOUT",
+      "x": 30.0, "y": 36.5,
+      "size_x": 4.0, "size_y": 4.0, "height_z": 2.0,
+      "edge": "internal"
+    },
+    {
+      "ref": "L3",
+      "name": "IND_47uH_EPD_BOOST",
+      "x": 38.0, "y": 35.5,
+      "size_x": 4.0, "size_y": 4.0, "height_z": 2.0,
+      "edge": "internal"
+    }
+  ],
+  "enclosure_params": {
+    "wall_thickness_mm": 2.8,
+    "pcb_xy_clearance_mm": 0.4,
+    "bottom_standoff_h_mm": 3.5,
+    "top_internal_clearance_mm": 9.0,
+    "lip_height_mm": 1.8,
+    "lip_clearance_mm": 0.25,
+    "heat_set_insert_od_mm": 3.6,
+    "screw_clearance_d_mm": 2.8,
+    "screw_head_cbore_d_mm": 5.2,
+    "fdm_nozzle_mm": 0.4
+  }
+}
