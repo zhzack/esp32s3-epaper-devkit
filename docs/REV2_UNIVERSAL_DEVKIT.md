@@ -87,3 +87,5 @@
 - **Portable Native JLCEDA Project**: `lceda_native_rev2/esp32s3_universal_devkit_rev2_project.zip`
 - **Visual Previews**: `lceda_native_rev2/pcb_2d_preview.png`, `lceda_native_rev2/pcb_2d_editor.png`, `lceda_native_rev2/schematic_pngs/*.png`
 - **3D STEP Assembly**: Export locally from JLCEDA Pro (`lceda_native_rev2/esp32s3_universal_devkit_rev2.step`, ignored from Git due to 71 MB size).
+- **Taobao Categorized Shopping List**: [docs/TAOBAO_SHOPPING_LIST.md](./TAOBAO_SHOPPING_LIST.md)
+
