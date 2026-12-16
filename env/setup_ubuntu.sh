@@ -26,10 +26,17 @@ Run the following command manually with sudo (Tip: switch to Tsinghua/Aliyun Ubu
 
   sudo apt update && sudo apt install -y kicad kicad-symbols kicad-footprints kicad-packages3d ngspice
 
-Optional — JLCEDA Pro (嘉立创EDA专业版) Desktop Client & Built-in CLI (`lceda-pro` v4.1.70+):
-  1. Download Linux .deb from: https://lceda.cn/page/download
-  2. Install: sudo apt install -y ./lceda-pro-*.deb
-  3. Verify CLI: lceda-pro --help && lceda-pro doctor
+Optional — JLCEDA Pro (嘉立创EDA专业版) Desktop Client & Built-in CLI (`lceda-pro` v4.1.128+, zero-sudo user-space install):
+  1. Download portable Linux x64 ZIP from https://lceda.cn/page/download:
+       curl -L -o ~/Downloads/lceda-pro-linux-x64-4.1.128.zip https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.128.zip
+  2. Extract to ~/.local/share/lceda-pro and create ~/.local/bin/lceda-pro wrapper with ELECTRON_DISABLE_SANDBOX=1
+     (required on Ubuntu 24.04/26.04 AppArmor when chrome-sandbox is not root-SUID):
+       unzip -q ~/Downloads/lceda-pro-linux-x64-4.1.128.zip -d /tmp/lceda-unpack
+       mv /tmp/lceda-unpack/lceda-pro ~/.local/share/lceda-pro
+       printf '#!/usr/bin/env bash\nexport ELECTRON_DISABLE_SANDBOX=1\nexec "$HOME/.local/share/lceda-pro/lceda-pro" "$@"\n' > ~/.local/bin/lceda-pro
+       chmod +x ~/.local/bin/lceda-pro
+  3. Install AI agent skill: https://github.com/easyeda/easyeda-cli-skill (included under .agents/skills/easyeda-cli)
+  4. Verify CLI: lceda-pro --help && lceda-pro mode query && lceda-pro doctor
 EOF
 
 echo "=== Done! Python CAD venv ready at: $VENV_DIR ==="
