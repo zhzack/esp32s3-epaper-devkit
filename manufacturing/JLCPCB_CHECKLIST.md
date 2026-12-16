@@ -1,57 +1,69 @@
 # 嘉立创打板（PCB）& SMT 贴片 & 嘉立创EDA专业版导入指南
 
-## 方式 A：直接发嘉立创打板（最快，无需转换软件）
+> 详细对比「KiCad 导入嘉立创（方案 1）」与「嘉立创EDA专业版 CLI 原生建板（方案 2）」及 CLI 配置手册，请见 [docs/KICAD_VS_LCEDA_PRO.md](../docs/KICAD_VS_LCEDA_PRO.md)。
+
+---
+
+## 方式 A：从现有 KiCad 9 工程发嘉立创打板
 
 ### 1. 仅打光板（PCB 打样）
-1. 在 KiCad 9 中打开 `kicad/esp32s3_epaper_devboard.kicad_pcb`，用交互布线（`X`）补齐最后 7 根飞线并按 `B` 重铺铜、跑 DRC 确认 **0 错误 / 0 未连接**。
+1. **先完成 PCB 最终收尾**：在 KiCad 9 中打开 `kicad/esp32s3_epaper_devboard.kicad_pcb`，补齐剩余 **7 根信号飞线**（`/EPD_VGH`、`/EPD_VGL`、`GPIO17`、`GPIO38`、`GPIO47`、`VSYS`）与 **2 处顶层 GND 孤岛**，并将 `+5V` 走线微调至满足 `≥ 0.20 mm` Power 网络类间距（当前为 `0.19 mm` 触发 15 条规则告警），按 `B` 重铺铜后跑 DRC 确认 **0 错误 / 0 未连接**。
 2. 重新运行生产导出脚本：
    ```bash
    ~/.gemini/antigravity/plugin_data/cad/venv/bin/python kicad/export_manufacturing.py
    ```
-3. 将 `manufacturing/gerbers_jlcpcb.zip` 直接上传到 [嘉立创下单页面](https://www.jlc.com/)：
+3. 将 `manufacturing/gerbers_jlcpcb.zip` 上传到 [嘉立创下单页面](https://www.jlc.com/)：
    - 板子尺寸：`82.0 × 50.0 mm` · 层数：`2 层` · 板厚：`1.6 mm`
    - 最小线宽/线距：`0.15 mm / 0.15 mm`（≥ 6 mil，免费标准工艺）
-   - 最小过孔：`0.30 mm 钻孔 / 0.55 mm 外径`（免费标准工艺，已把 ESP32-S3 散热过孔统一升级为 `0.30 mm` 避免小孔加价）
+   - 最小过孔：`0.30 mm 钻孔 / 0.55 mm 外径`（已把 ESP32-S3 散热过孔统一升级为 `0.30 mm` 避免小孔加价）
 
-### 2. 如需嘉立创 SMT 贴片（还需补充的 3 项配置）
-1. **在 `bom_jlcpcb.csv` 中补充 `LCSC Part #`（立创商城编号）列**：
-   优先选用嘉立创 **基础库（Basic）** 器件可省去每颗扩展库换料费。核心器件参考编号如下（下单前请在立创商城核对库存）：
+### 2. 如需嘉立创 SMT 贴片（核心器件实时校核表）
 
-   | 位号 | 型号 / 规格 | 封装 | 建议立创编号（参考） | 备注 |
-   | :--- | :--- | :--- | :--- | :--- |
-   | `U1` | `ESP32-S3-WROOM-1-N16R8` | Module | `C2913202` | 16MB Flash + 8MB Octal PSRAM |
-   | `U2` | `TP4056` | ESOP-8 | `C16581` | 1A 线性锂电充电（`R3=2.4k` 默认 500mA） |
-   | `U3` | `SY8089AAAC` | SOT-23-5 | `C78989` | 3.3V 2A 同步 Buck（与 `TLV62569DBV` 兼容） |
-   | `U4` | `MT3608` / `SX1308` | SOT-23-6 | `C84817` | 5.0V 对外升压 Boost |
-   | `U5` | `USBLC6-2SC6` | SOT-23-6 | `C7519` | USB-C ESD 保护（基础库） |
-   | `Q1,Q3,Q4` | `AO3401A` | SOT-23 | `C15127` | P-MOS（基础库） |
-   | `Q2,Q5` | `AO3400A` | SOT-23 | `C20917` | N-MOS（基础库） |
-   | `D1,D6` | `SS34` | SMA | `C8678` | 3A 40V 肖特基（基础库） |
-   | `D2,D3,D4` | `MBR0530` | SOD-123 | `C70441` | 0.5A 30V 肖特基（墨水屏电荷泵） |
-   | `D5` | `SMBJ5.0A` | SMB | `C77954` | 5V TVS 过压保护 |
-   | `L1,L2` | `2.2µH` 屏蔽功率电感 | 4020 (SWPA4020S) | `C167220` | `Isat ≥ 3.5A` |
-   | `L3` | `47µH` 屏蔽功率电感 | 4020 (SWPA4020S) | `C167236` | 墨水屏 Boost 电感 |
-   | `J1` | `TYPE-C-31-M-12` (16P) | SMD | `C165948` | USB-C 16P 母座（基础库热门） |
-   | `J2` | `PH2.0-2P` 卧式座 | PH2.0 | `C295747` | 锂电池接口（注意极性匹配你的电池插头！） |
-   | `J3` | `FPC-0.5mm-24P` 翻盖下接 | 0.5mm 24P | `C2856812` | 通用墨水屏接口 |
-   | `J5` | `SH1.0-4P` 卧式座 | SH1.0 | `C160404` | Qwiic / STEMMA QT I2C |
+下表全部 `C` 编号均已通过 **`lceda-pro 4.1.128`（`LIB_Device.getByLcscIds` / `search`）直连立创系统库实测校验通过**，且均带原生 3D 模型（`3D: YES`）：
 
-2. **核对 SMT 贴片旋转角（`cpl_jlcpcb.csv`）**：
-   上传 `bom_jlcpcb.csv` + `cpl_jlcpcb.csv` 到嘉立创后，**务必在网页端打开「贴片 3D 预览」**，重点检查 `U1`（ESP32-S3 天线朝右）、`U2`（TP4056 1 脚圆点）、`J1`（USB-C 开口朝左）、`D1/D2/D3/D4/D5/D6` 二极管极性条与 `Q1..Q5` SOT-23 方向，若有 90°/180° 偏差直接在嘉立创预览页点击旋转保存即可。
-3. **直插排针（`J4/J6/J7`）与立创商城换料优化**：
-   `J4/J6/J7` 2.54mm 排针建议设为 **不贴片（手工焊接）**，可省波峰焊/插件费；所有 `0603/0805` 阻容均优先选嘉立创基础库。
+| 位号 | 型号 / 规格 | 封装 | 实测有效立创编号 | 库类别 | 备注 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `U1` | `ESP32-S3-WROOM-1-N16R8` | Module | **`C2913202`** | Extended | 16MB Flash + 8MB Octal PSRAM |
+| `U2` | `TP4056-42-ESOP8` | ESOP-8 | **`C16581`** | Extended | 1A 线性锂电充电（`R3=2.4k` 默认 500mA） |
+| `U3` | `SY8089AAAC` | SOT-23-5 | **`C78988`** | Extended | 3.3V 2A 同步 Buck（⚠️ 已修正：旧表 `C78989` 为 `SY8113BADC`） |
+| `U4` | `MT3608` | SOT-23-6 | **`C84817`** | Extended | 5.0V 对外升压 Boost（配 `D6: SS34`） |
+| `U5` | `USBLC6-2SC6` | SOT-23-6 | **`C7519`** | Extended | USB-C ESD 保护 |
+| `Q1,Q3,Q4` | `AO3401A` | SOT-23 | **`C15127`** | — | P-MOS（电源路径 / EPD 开关 / 分压上管） |
+| `Q2,Q5` | `AO3400A` | SOT-23 | **`C20917`** | **Basic** | N-MOS（基础库） |
+| `D1,D6` | `SS34` | SMA | **`C8678`** | **Basic** | 3A 40V 肖特基（基础库） |
+| `D2,D3,D4` | `MBR0530` | SOD-123FL / SOD-123 | **`C2983233`** / **`C721410`** | Extended | 0.5A 30V 肖特基（墨水屏电荷泵） |
+| `D5` | `SMBJ5.0A` | SMB | **`C357965`** | Extended | 5V TVS 过压保护 |
+| `F1` | `SMD1206P100TF` (1A PTC) | 1206 | **`C20800`** | Extended | `+5V_OUT` 自恢复过流保护 |
+| `L1,L2` | `SWPA4020S2R2MT` (`2.2µH`) | 4020 | **`C83423`** | Extended | 功率屏蔽电感（⚠️ 已修正：旧表 `C167220` 为 4.7µH 0630） |
+| `L3` | `SWPA4020S470MT` (`47µH`) | 4020 | **`C83427`** | Extended | 墨水屏 Boost 电感 |
+| `J1` | `TYPE-C-31-M-12` (16P) | SMD | **`C165948`**（或 `C2765186`） | Extended | USB-C 16P 母座 |
+| `J2` | `S2B-PH-K-S(LF)(SN)` | PH2.0-2P 卧式直插 | **`C173752`**（贴片版 `C295747`） | Extended | 锂电池接口（务必核对电池插头正负极！） |
+| `J3` | `FPC-05F-24PH20` | 0.5mm 24P 翻盖下接 | **`C2856805`** | Extended | 通用墨水屏接口（⚠️ 已修正：旧表 `C2856812` 为 40P） |
+| `J5` | `SM04B-SRSS-TB(LF)(SN)` | SH1.0-4P 卧式贴片 | **`C160404`** | Extended | Qwiic / STEMMA QT I2C |
+| `SW4` | `DS-02R` (2-bit 2.54mm) | DIP 2P | **`C2985910`**（贴片版 `C40735`） | Extended | 墨水屏 RESE `0.47Ω / 3.0Ω` 切换 |
+
+> **SMT 下单前必查 3 件事**：
+> 1. 在 `bom_jlcpcb.csv` 中补全 `LCSC Part #` 列（所有 `0603/0805` 阻容优先选嘉立创 **Basic 基础库** 省换料费）。
+> 2. 上传 `bom_jlcpcb.csv` + `cpl_jlcpcb.csv` 后，**务必在嘉立创网页端「贴片 3D 预览」逐颗核对旋转角**（重点：`U1` 天线朝右、`U2` 1 脚圆点、`J1` 开口朝左、`D1..D6` 阴极丝印与 `Q1..Q5` 方向）。
+> 3. `J4 / J6 / J7` 2.54mm 排针建议勾选 **不贴片（手工焊接）** 以免插件费。
 
 ---
 
 ## 方式 B：导入「嘉立创EDA专业版」继续编辑或一键下单
 
-已为你打包好可直接导入的压缩包：`manufacturing/kicad_project_for_lceda_import.zip`。
-1. 打开 **嘉立创EDA专业版** → 左上角 **文件 → 导入 → KiCad**。
-2. 选择 `manufacturing/kicad_project_for_lceda_import.zip`，即可一次性导入完整原理图 + PCB。
-3. 导入后可直接用嘉立创EDA专业版自带的 **「绑定立创商城器件」** 与 **「一键 PCB/SMT 下单」**（会自动同步所有 LCSC 编号与贴片旋转角！）。
+已打包好可直接导入的压缩包：`manufacturing/kicad_project_for_lceda_import.zip`。
+1. 打开 **嘉立创EDA专业版**（支持默认 `HALF_OFFLINE` 半离线免登录模式）→ **文件 → 导入 → KiCad**。
+2. 选择 `manufacturing/kicad_project_for_lceda_import.zip`，一次性导入原理图 + PCB。
+3. 导入后建议补齐剩余 7 根飞线，并用 **「绑定立创商城器件」** 替换关键元件，避免封装/方向偏差。
 
-### 附：从立创商城拉取单个器件到 KiCad（已安装 `easyeda2kicad` CLI）
+---
+
+## 方式 C：使用 `lceda-pro` CLI 原生从零建板（推荐用于嘉立创 SMT 打板）
+
+本项目已配置好 `lceda-pro 4.1.128` CLI 与 `.agents/skills/easyeda-cli` Skill，可直接用原生立创器件库（自带 `C` 编号 + 封装 + 3D 模型）新建 `.eprj3` 工程并导出生产资料，详见 [docs/KICAD_VS_LCEDA_PRO.md](../docs/KICAD_VS_LCEDA_PRO.md)。
+
+### 附：从立创商城拉取单个器件到 KiCad（`easyeda2kicad`）
 ```bash
-# 例：一键拉取立创商城 C2913202 (ESP32-S3-WROOM-1-N16R8) 的 KiCad 符号 + 封装 + 3D模型
+# 一键拉取立创商城 C2913202 (ESP32-S3-WROOM-1-N16R8) 的 KiCad 符号 + 封装 + 3D模型
 easyeda2kicad --full --lcsc_id=C2913202
 ```
