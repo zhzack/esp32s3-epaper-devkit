@@ -28,7 +28,7 @@ static bool lastBootState = HIGH;
 // WS2812B-2020 helper (uses built-in ESP32-S3 RMT neopixelWrite / rgbLedWrite)
 // ---------------------------------------------------------------------------
 static void setRgb(uint8_t r, uint8_t g, uint8_t b) {
-#if defined(RGB_BUILTIN) || ESP_ARDUINO_VERSION_MAJOR >= 3
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
   rgbLedWrite(PIN_RGB_LED, r, g, b);
 #else
   neopixelWrite(PIN_RGB_LED, r, g, b);
@@ -144,7 +144,8 @@ static const char* guessI2cName(uint8_t addr) {
 static void testI2cScan() {
   Serial.printf("\n[TEST] I2C Scan (SDA=GPIO%d, SCL=GPIO%d @ 100kHz)...\n",
                 PIN_I2C_SDA, PIN_I2C_SCL);
-  // Check idle pull-up health before Wire takes over
+  // Release any existing Wire instance before probing idle pull-up levels
+  Wire.end();
   pinMode(PIN_I2C_SDA, INPUT);
   pinMode(PIN_I2C_SCL, INPUT);
   int sdaIdle = digitalRead(PIN_I2C_SDA);
@@ -154,6 +155,7 @@ static void testI2cScan() {
                 sclIdle ? "HIGH" : "LOW (SHORT/MISSING PULLUP!)");
 
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 100000);
+  Wire.setTimeOut(20);
   int found = 0;
   for (uint8_t addr = 0x08; addr <= 0x77; ++addr) {
     Wire.beginTransmission(addr);
@@ -163,6 +165,7 @@ static void testI2cScan() {
       ++found;
     }
   }
+  Wire.end();
   if (found == 0) {
     Serial.println("  No I2C devices detected (normal if J5/J18/J19-J21/CTP are empty).");
   } else {
