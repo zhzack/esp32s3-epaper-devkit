@@ -378,15 +378,75 @@ def build():
             "detail": "断开 L1 一刀切开 3.3V 电源与负载：① L1 左盘短 → 故障在 U3(SY8089) 焊反或连锡；② L1 右盘短 → 故障在 3V3 后级负载（若有可调电源可给 J26 加 1.0V/0.5A 限流+酒精滴定，发烫/先干点即真凶）。"
         },
 
-        # Phase 3: First Power-On & Bring-Up Verification
+        # Phase 2B: VSYS Short-Circuit Hotspots
         {
-            "id": "t3_1", "phase": "阶段 3 · 确认 0 短路后 · 首次通电电压与串口验收",
-            "title": "3-1. 插 J8 (UART) Type-C、拨开 SW3，测 3.3V 电压与绿灯",
+            "id": "t2b_1", "phase": "阶段 2B · VSYS (J27-3) 短路精准排查（全板仅 5 处）",
+            "title": "2B-1. 检查 U3 (SY8089) 1-2脚、U7 (MT3608) 1-2脚、SW3、J27-3/4 与 C3",
+            "badge": "VSYS短路", "level": "danger",
+            "refs": ["U3", "U7", "L4", "C3", "SW3", "J27"],
+            "probes": [
+                pt_mm(30.5, 42.0, "U3 1(VSYS)-2(GND)", "hot"),
+                pt_mm(83.5, 24.0, "U7 1(SW)-2(GND)经L4通VSYS", "hot"),
+                pt_mm(26.5, 42.0, "C3(10uF)", "hot"),
+                pt_mm(3.0, 25.5, "SW3下脚与外壳", "hot")
+            ],
+            "meter": "目检微距 / 逐个吹下 L4 → C3 → U3 复测 J27-3", "expect": "J27-3 (VSYS) 对 J25 > 500Ω；注意 J27 第 4 孔本身就是 GND（导通正常！）",
+            "detail": "VSYS 全板只连 U3、U7(经L4)、U4(经L2)、C3、SW3、J27-3。肉眼看不出时按顺序吹下 L2/U4 → L4 → C3 → U3，每吹一颗测一次 J27-3 对地阻值即可锁定真凶。"
+        },
+
+        # Phase 3: Powered 0V Voltage-Tracing 4-Station Workflow (DC 20V!)
+        {
+            "id": "t3_1", "phase": "阶段 3 · 上电 0V 供电链路 4 站逐级追查（通电 · 直流电压档 DC 20V）",
+            "title": "3-1. [第 1 站] 测 D8 右焊盘（插 J8 时）或 D7 右焊盘（插 J1 时）",
+            "badge": "应≈5.0V", "level": "info",
+            "refs": ["J8", "D8", "J1", "D7", "R20", "R21", "R1", "R2", "J25"],
+            "probes": [
+                pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"),
+                pt_mm(16.7, 67.5, "红笔 D8 右焊盘 ≈5.0V", "red"),
+                pt_mm(23.7, 55.0, "或 D7 右焊盘 ≈5.0V", "hot")
+            ],
+            "meter": "直流电压档 DC 20V（插 USB-A 转 C 线！）", "expect": "≈ 5.0V（若此处即 0V，换 A-to-C 线或换插另一 Type-C 口排查虚焊/CC 5.1kΩ）",
+            "detail": "⚠️ 若用双头 C-to-C 线，CC 电阻(R20/R21 或 R1/R2)虚焊会导致充电头/电脑不输出 5V！请优先换 USB-A 转 Type-C 线插电脑 USB-A 口排查。"
+        },
+        {
+            "id": "t3_2", "phase": "阶段 3 · 上电 0V 供电链路 4 站逐级追查（通电 · 直流电压档 DC 20V）",
+            "title": "3-2. [第 2 站] 测 VBUS：J27 最左第 1 孔（方孔）或 D8/D7 左焊盘",
+            "badge": "应≈4.7V", "level": "info",
+            "refs": ["J27", "D8", "D7", "J25"],
+            "probes": [
+                pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"),
+                pt_mm(42.2, 27.0, "红笔 VBUS (J27-1) ≈4.7V", "red"),
+                pt_mm(12.3, 67.5, "D8 左端(白杠朝左!)", "hot")
+            ],
+            "meter": "直流电压档 DC 20V", "expect": "≈ 4.6V ~ 4.8V（前站 5V 而本站 0V → 99% 是 D8/D7 焊反或虚焊！）",
+            "detail": "核对二极管方向：D8、D7、D1 这 3 颗 SS34 的白色阴极竖杠必须全部朝【左边】！焊反 180° 会完全阻断电压。"
+        },
+        {
+            "id": "t3_3", "phase": "阶段 3 · 上电 0V 供电链路 4 站逐级追查（通电 · 直流电压档 DC 20V）",
+            "title": "3-3. [第 3 站] 测 D1 左焊盘（≈4.4V）与 VSYS：J27 左数第 3 孔",
+            "badge": "应≈4.3V", "level": "warn",
+            "refs": ["D1", "SW3", "J27", "J25"],
+            "probes": [
+                pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"),
+                pt_mm(47.3, 27.0, "红笔 VSYS (J27-3) ≈4.3V", "red"),
+                pt_mm(19.3, 39.0, "D1 左端 ≈4.4V (白杠朝左)", "hot"),
+                pt_mm(3.0, 25.5, "确认 SW3 已焊且拨到 ON!", "hot")
+            ],
+            "meter": "直流电压档 DC 20V", "expect": "D1 左端 ≈4.4V，拨开 SW3 后 J27-3 ≈4.2V~4.5V",
+            "detail": "⚠️ 若 VBUS 有 4.7V 但 VSYS 为 0V：① 确认 SW3 电源开关已焊上并试拨另一档（未焊 SW3 时 VPATH_SW→VSYS 断开，需焊上或短接 SW3 右侧下方两脚）；② 测 D1 左焊盘，若 0V 则 D1 焊反/虚焊。"
+        },
+        {
+            "id": "t3_4", "phase": "阶段 3 · 上电 0V 供电链路 4 站逐级追查（通电 · 直流电压档 DC 20V）",
+            "title": "3-4. [第 4 站] 测 +3V3：J26 任意一孔 & 看 LED3 绿灯与 CH343 串口",
             "badge": "通电验收", "level": "ok",
-            "refs": ["J8", "SW3", "LED3", "J25", "J26"],
-            "probes": [pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"), pt_mm(62.5, 19.5, "红笔测电压 ≈3.42V (J26)", "red")],
-            "meter": "直流电压档 DC 20V", "expect": "LED3(绿灯)亮，J26 实测 3.38V~3.46V（改4.7k/1k）；芯片不发烫",
-            "detail": "确认阶段 1 全部无短路、J12 已拔掉后，插上左侧上方 J8 (UART) Type-C 并把左下角 SW3 拨到 ON。观察 LED3 亮起，测 J26 电压正常后即可看电脑设备管理器是否识别 CH343 串口，开始烧录 firmware/rev2_bringup 固件！"
+            "refs": ["U3", "L1", "R5", "R6", "LED3", "J25", "J26", "U8"],
+            "probes": [
+                pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"),
+                pt_mm(62.5, 19.5, "红笔 +3V3 (J26) ≈3.42V", "red"),
+                pt_mm(30.5, 42.0, "若0V查 U3(KV)/L1/R5/R6", "hot")
+            ],
+            "meter": "直流电压档 DC 20V + 设备管理器", "expect": "LED3(绿灯)亮，J26 ≈ 3.42V（改4.7k/1k）或 3.31V；识别 CH343 串口，芯片不烫手",
+            "detail": "若 VSYS 有 4.3V 而 J26 为 0V：查 U3(SY8089, 丝印KV) 是否虚焊或 1 脚圆点(右下角)焊反、电感 L1 虚焊、或 R5/R6 漏焊。电压正常即可烧录 firmware/rev2_bringup 自检固件！"
         },
     ]
 
@@ -504,7 +564,7 @@ def build():
   <div class="left">
     <div class="mode-tabs">
       <button class="mode-tab active" id="tabBom">📋 贴片 BOM 清单</button>
-      <button class="mode-tab" id="tabTest">⚡ 上电与短路排查流程 (14步)</button>
+      <button class="mode-tab" id="tabTest">⚡ 上电与短路排查流程 (18步)</button>
     </div>
     <div id="bomPane" style="display:flex;flex-direction:column;flex:1;min-height:0;">
       <div class="filters">
