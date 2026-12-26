@@ -74,11 +74,11 @@ POLARITY_NOTES = {
     "D3": "MBR0530 (SOD-123)：⚠️ 白色阴极杠朝右对准红点/丝印 K 端",
     "D4": "MBR0530 (SOD-123)：⚠️ 白色阴极杠朝右对准红点/丝印 K 端",
     "D5": "SMBJ5.0A (SMB 单向 TVS)：⚠️ 白色阴极杠朝左对准红点（接 +5V 正极），焊反会短路！",
-    "LED1": "0603 红灯 (CHG)：⚠️ 背面绿色 T/三角箭头指向阴极（负极），对照丝印缺口/圆点",
-    "LED2": "0603 绿灯 (DONE)：⚠️ 背面绿色箭头指向阴极，对照丝印",
-    "LED3": "0603 绿灯 (+3V3)：⚠️ 背面绿色箭头指向阴极，对照丝印",
-    "LED4": "0603 黄灯 (+5V)：⚠️ 背面绿色箭头指向阴极，对照丝印",
-    "LED5": "0603 蓝灯 (UART ACT)：⚠️ 背面绿色箭头指向阴极，对照丝印",
+    "LED1": "0603 红灯 (CHG)：⚠️ 【左负右正】背面绿点/绿色T字箭头指向左边（朝向 Type-C 一侧）",
+    "LED2": "0603 绿灯 (DONE)：⚠️ 【左负右正】背面绿点/绿色T字箭头指向左边",
+    "LED3": "0603 绿灯 (+3V3)：⚠️ 【左负右正】背面绿点/绿色T字箭头指向左边",
+    "LED4": "0603 黄灯 (+5V)：⚠️ 【左负右正】背面绿点/绿色T字箭头指向左边",
+    "LED5": "0603 蓝灯 (UART ACT)：⚠️ 【左负右正】背面绿点/绿色T字箭头指向左边",
     "LED6": "WS2812B-2020：⚠️ 缺角位对准丝印/红点 Pin1，138℃ 低温快焊防爆灯！",
     "J1": "TYPE-C-31-M-12 (Native USB)：开口朝左，先贴片再烙铁补焊 4 个插板外壳脚",
     "J8": "TYPE-C-31-M-12 (CH343P UART)：开口朝左，补焊 4 个插板外壳脚",
@@ -245,11 +245,157 @@ def build():
     cropped.save(buf, format="JPEG", quality=92, optimize=True)
     img_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
+    # Build interactive bring-up & short-circuit troubleshooting steps with exact physical probe coordinates!
+    def pt_mm(x_mm: float, y_mm: float, label: str, kind: str = "red"):
+        px, py = mm_to_crop_px(x_mm, y_mm)
+        return {"x_mm": x_mm, "y_mm": y_mm, "px": px, "py": py, "label": label, "kind": kind}
+
+    test_steps = [
+        # Phase 0: Existing-parts substitutions & safety pre-check
+        {
+            "id": "t0_1", "phase": "阶段 0 · 现有器件平替与防烧核对（上电前必看）",
+            "title": "0-1. 3.3V 降压反馈电阻平替（R5=4.7kΩ，R6=1kΩ）",
+            "badge": "必改", "level": "warn",
+            "refs": ["R5", "R6", "U3", "L1"],
+            "probes": [pt_mm(31.25, 37.5, "R5 改 4.7kΩ", "hot"), pt_mm(35.25, 37.5, "R6 改 1kΩ", "hot")],
+            "meter": "核对丝印", "expect": "R5 丝印 472/4701，R6 丝印 102/1001 → 输出 3.42V",
+            "detail": "缺 22.1kΩ 时切勿空焊 R6！改用现有料 R5=4.7kΩ + R6=1kΩ（单颗直焊），输出 0.6×(1+4.7/1)=3.42V，安全覆盖 ESP32-S3 与全部外设。"
+        },
+        {
+            "id": "t0_2", "phase": "阶段 0 · 现有器件平替与防烧核对（上电前必看）",
+            "title": "0-2. 5V 升压暂不启用（R7 + U4 + L2 三件同时空焊！）",
+            "badge": "防烧", "level": "danger",
+            "refs": ["R7", "U4", "L2"],
+            "probes": [pt_mm(30.5, 56.0, "R7 空焊", "hot"), pt_mm(30.5, 51.5, "U4 务必空焊", "hot"), pt_mm(36.0, 51.5, "L2 务必空焊", "hot")],
+            "meter": "目检空焊", "expect": "R7、U4、L2 均未上锡/未贴装",
+            "detail": "⚠️ 缺 R7(73.2kΩ) 时绝不能焊上 U4+L2 通电，否则失控升压会瞬间烧毁 C6 和 D5！空焊这 3 颗完全不影响 3.3V 系统及所有屏幕测试。"
+        },
+        {
+            "id": "t0_3", "phase": "阶段 0 · 现有器件平替与防烧核对（上电前必看）",
+            "title": "0-3. 充电电阻 R3 处理 & J12 跳线帽保持拔掉",
+            "badge": "必查", "level": "warn",
+            "refs": ["R3", "J12", "LED1", "LED2", "LED3", "LED4", "LED5"],
+            "probes": [pt_mm(15.25, 48.0, "R3 空焊或2×4.7k叠焊", "hot"), pt_mm(77.5, 24.0, "J12 保持断开!", "hot")],
+            "meter": "目检核对", "expect": "暂不插电池可空焊 R3；J12 跳线帽拔掉；LED1~5 全部左负右正",
+            "detail": "不插锂电池时 R3 空焊零风险（要充电可 2 颗 4.7kΩ 叠焊并联得 510mA，或单颗 4.7kΩ 得 255mA）。未接 40P RGB 屏时务必拔掉 J12。"
+        },
+
+        # Phase 1: Unpowered 4-rail resistance tests (Exact Black & Red probe spots!)
+        {
+            "id": "t1_1", "phase": "阶段 1 · 不上电 · 4 路电源对地电阻测试（万用表 200Ω/2kΩ 档）",
+            "title": "1-1. 测 +3V3 对 GND 阻值（最关键！）",
+            "badge": "必测", "level": "info",
+            "refs": ["J25", "J26"],
+            "probes": [pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"), pt_mm(62.5, 19.5, "红笔 +3V3 (J26)", "red")],
+            "meter": "电阻档 200Ω / 2kΩ（停留 2 秒）", "expect": "稳定 > 300Ω ~ 数kΩ（刚碰会因 65uF 电容闪响属正常；稳定 < 5Ω 才是死短路！）",
+            "detail": "黑表笔顶住 J25 (12xGND) 任意一孔，红表笔顶住 J26 (6x3V3) 任意一孔。若稳定读数 < 5Ω，立刻进入「阶段 2」逐项排查 +3V3 短路高危点！"
+        },
+        {
+            "id": "t1_2", "phase": "阶段 1 · 不上电 · 4 路电源对地电阻测试（万用表 200Ω/2kΩ 档）",
+            "title": "1-2. 测 VBUS 对 GND 阻值（J27 最左第 1 孔）",
+            "badge": "必测", "level": "info",
+            "refs": ["J25", "J27"],
+            "probes": [pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"), pt_mm(42.2, 27.0, "红笔 VBUS (J27-1方孔)", "red")],
+            "meter": "电阻档 2kΩ", "expect": "稳定 > 1kΩ（不能 < 10Ω）",
+            "detail": "黑表笔接 J25，红表笔扎 J27 (PWR TAP) 最左边第 1 个方孔。若此处短路，重点查 J1/J8 Type-C、U5/U6 ESD、D7/D8、U2(TP4056) 和 C1。"
+        },
+        {
+            "id": "t1_3", "phase": "阶段 1 · 不上电 · 4 路电源对地电阻测试（万用表 200Ω/2kΩ 档）",
+            "title": "1-3. 测 VBAT 对 GND 阻值（J27 左数第 2 孔）",
+            "badge": "必测", "level": "info",
+            "refs": ["J25", "J27"],
+            "probes": [pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"), pt_mm(44.7, 27.0, "红笔 VBAT (J27-2)", "red")],
+            "meter": "电阻档 2kΩ", "expect": "稳定 > 1kΩ（不能 < 10Ω）",
+            "detail": "黑表笔接 J25，红表笔扎 J27 左数第 2 孔。若此处短路，重点查 J2 电池座、U2 第 5 脚、Q1 (AO3401A) 和 R9/R10。"
+        },
+        {
+            "id": "t1_4", "phase": "阶段 1 · 不上电 · 4 路电源对地电阻测试（万用表 200Ω/2kΩ 档）",
+            "title": "1-4. 测 VSYS 对 GND 阻值（J27 左数第 3 孔）",
+            "badge": "必测", "level": "info",
+            "refs": ["J25", "J27"],
+            "probes": [pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"), pt_mm(47.3, 27.0, "红笔 VSYS (J27-3)", "red")],
+            "meter": "电阻档 2kΩ", "expect": "稳定 > 500Ω（不能 < 10Ω）",
+            "detail": "黑表笔接 J25，红表笔扎 J27 左数第 3 孔。若此处短路，重点查 SW3 拨动开关、C3(10uF)、U3(SY8089) 输入脚和 U7(RGB背光升压)。"
+        },
+
+        # Phase 2: Exact +3V3 <-> GND Short-Circuit Hotspots (Ranked by probability!)
+        {
+            "id": "t2_1", "phase": "阶段 2 · +3V3 ↔ GND 死短路逐点定位（按连锡概率排序）",
+            "title": "2-1. [高危 #1] J11 (40P RGB565 FPC) 上侧最左第 3-4-5 脚",
+            "badge": "最高危", "level": "danger",
+            "refs": ["J11"],
+            "probes": [pt_mm(68.5, 7.3, "查 J11 上侧最左 3-4-5 脚!", "hot")],
+            "meter": "手机微距目检 + 烙铁助焊剂拖清", "expect": "3脚(GND)—4脚(+3V3)—5脚(GND) 之间完全无锡桥",
+            "detail": "J11 第 4 脚(+3V3) 左右紧贴全是 GND，0.5mm 细间距低温锡膏极易桥连！手机微距放大右下角 J11 上排最左侧 5 根脚，有连锡上助焊剂用刀头一拖即开。"
+        },
+        {
+            "id": "t2_2", "phase": "阶段 2 · +3V3 ↔ GND 死短路逐点定位（按连锡概率排序）",
+            "title": "2-2. [高危 #2] J14 (6P 触摸) & J9 (12P QSPI) 下侧最右 2 脚",
+            "badge": "最高危", "level": "danger",
+            "refs": ["J14", "J9"],
+            "probes": [pt_mm(34.5, 88.7, "J14 下侧最右 1-2 脚", "hot"), pt_mm(47.0, 88.7, "J9 下侧最右 1-2 脚", "hot")],
+            "meter": "手机微距目检 + 烙铁拖清", "expect": "两座子下排最右侧 2 根针脚无锡桥",
+            "detail": "⚠️ 顶部座子旋转了 180°，1脚与2脚都在下排【最右侧】！J14 最右 1(+3V3)-2(GND)、J9 最右 1(GND)-2(+3V3) 均为 0.5mm 紧挨，务必微距检查。"
+        },
+        {
+            "id": "t2_3", "phase": "阶段 2 · +3V3 ↔ GND 死短路逐点定位（按连锡概率排序）",
+            "title": "2-3. [高危 #3] U8 (CH343P QFN-16) 底边最左 1-2 脚及底盘",
+            "badge": "隐藏连锡", "level": "danger",
+            "refs": ["U8"],
+            "probes": [pt_mm(21.0, 72.5, "U8 底边最左 1-2 脚 + 中心GND盘", "hot")],
+            "meter": "检查挤锡 → 怀疑时风枪吹下复测", "expect": "吹下 U8 后若不再短路，即为芯片底面 1脚(VIO) 与中心 GND 盘粘连",
+            "detail": "CH343P 是无引脚 QFN-16，1脚(VIO=+3V3) 紧挨 2脚(GND) 与中心大散热盘(GND)。锡膏刷厚极易在芯片底下看不见处连锡，拖完 FPC 仍短路优先吹下 U8 验证！"
+        },
+        {
+            "id": "t2_4", "phase": "阶段 2 · +3V3 ↔ GND 死短路逐点定位（按连锡概率排序）",
+            "title": "2-4. [高危 #4] LED6 (WS2812B-2020) 底面 & J5 (Qwiic) 最右 2 脚",
+            "badge": "易连锡", "level": "warn",
+            "refs": ["LED6", "J5"],
+            "probes": [pt_mm(29.5, 26.5, "LED6 极小底面焊盘", "hot"), pt_mm(87.5, 88.1, "J5 下侧最右 1-2 脚", "hot")],
+            "meter": "目检 J5 / 必要时吹下 LED6 复测", "expect": "J5 下排最右 1(GND)-2(+3V3) 无锡桥，LED6 底部无粘连",
+            "detail": "WS2812B-2020 仅 2×2mm，底面 4脚(+3V3) 与 2脚(GND) 非常近，且过温容易内部击穿短路；J5(SH1.0) 下排最右 2 脚也是 GND/+3V3 相邻。"
+        },
+        {
+            "id": "t2_5", "phase": "阶段 2 · +3V3 ↔ GND 死短路逐点定位（按连锡概率排序）",
+            "title": "2-5. [高危 #5] U1 (ESP32-S3) 上排最右 1-2 脚 & 7 颗退耦电容",
+            "badge": "逐个扫查", "level": "warn",
+            "refs": ["U1", "C4", "C5", "C8", "C9", "C22", "C23", "C24"],
+            "probes": [pt_mm(91.3, 56.8, "U1 上排最右 1(GND)-2(+3V3)", "hot")],
+            "meter": "目检焊脚 + 排针背面", "expect": "U1 最右上 2 脚无连锡、7 颗电容无歪斜/锡珠、已焊排针 1-2 脚无连锡",
+            "detail": "重点看 ESP32-S3 模组右上角紧挨天线那一端的第 1 脚(GND) 和第 2 脚(+3V3)，同时扫一遍跨接在 3V3-GND 的 7 颗电容（C4/C5/C8/C9/C22/C23/C24）。"
+        },
+        {
+            "id": "t2_6", "phase": "阶段 2 · +3V3 ↔ GND 死短路逐点定位（按连锡概率排序）",
+            "title": "2-6. [终极二分法] 吹下电感 L1 区分电源芯片 U3 vs 后级负载",
+            "badge": "二分隔离", "level": "info",
+            "refs": ["L1", "U3", "J25", "J26"],
+            "probes": [
+                pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"),
+                pt_mm(35.1, 42.0, "L1 左盘 (U3 电源侧)", "red"),
+                pt_mm(38.4, 42.0, "L1 右盘 (3V3 负载侧)", "hot")
+            ],
+            "meter": "吹下 L1 后分别测左右两盘对 J25 阻值", "expect": "哪一侧 < 5Ω，短路就在哪一侧！",
+            "detail": "断开 L1 一刀切开 3.3V 电源与负载：① L1 左盘短 → 故障在 U3(SY8089) 焊反或连锡；② L1 右盘短 → 故障在 3V3 后级负载（若有可调电源可给 J26 加 1.0V/0.5A 限流+酒精滴定，发烫/先干点即真凶）。"
+        },
+
+        # Phase 3: First Power-On & Bring-Up Verification
+        {
+            "id": "t3_1", "phase": "阶段 3 · 确认 0 短路后 · 首次通电电压与串口验收",
+            "title": "3-1. 插 J8 (UART) Type-C、拨开 SW3，测 3.3V 电压与绿灯",
+            "badge": "通电验收", "level": "ok",
+            "refs": ["J8", "SW3", "LED3", "J25", "J26"],
+            "probes": [pt_mm(46.0, 20.5, "黑笔 GND (J25)", "blk"), pt_mm(62.5, 19.5, "红笔测电压 ≈3.42V (J26)", "red")],
+            "meter": "直流电压档 DC 20V", "expect": "LED3(绿灯)亮，J26 实测 3.38V~3.46V（改4.7k/1k）；芯片不发烫",
+            "detail": "确认阶段 1 全部无短路、J12 已拔掉后，插上左侧上方 J8 (UART) Type-C 并把左下角 SW3 拨到 ON。观察 LED3 亮起，测 J26 电压正常后即可看电脑设备管理器是否识别 CH343 串口，开始烧录 firmware/rev2_bringup 固件！"
+        },
+    ]
+
     data_json = json.dumps({
         "imgW": img_w,
         "imgH": img_h,
         "parts": parts,
         "groups": groups,
+        "testSteps": test_steps,
     }, ensure_ascii=False)
 
     html = f"""<!DOCTYPE html>
@@ -312,6 +458,25 @@ def build():
   .modal label {{ display: block; padding: 6px 8px; border-radius: 6px; background: #0f172a; margin-bottom: 6px; cursor: pointer; }}
   .modal label:hover {{ background: #162238; }}
   .hint {{ color: var(--muted); font-size: 11px; }}
+  .mode-tabs {{ display: flex; background: #0b1220; border-bottom: 1px solid var(--border); }}
+  .mode-tab {{ flex: 1; padding: 9px 10px; border: none; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; }}
+  .mode-tab.active {{ color: #38bdf8; border-bottom-color: #38bdf8; background: #162033; }}
+  .test-wrap {{ flex: 1; overflow-y: auto; padding: 10px; display: none; }}
+  .test-phase {{ font-size: 12px; font-weight: 700; color: #7dd3fc; margin: 12px 0 6px; padding: 4px 8px; background: #0f172a; border-left: 3px solid #38bdf8; border-radius: 4px; }}
+  .test-phase:first-child {{ margin-top: 0; }}
+  .test-card {{ display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; margin-bottom: 6px; background: #162238; border: 1px solid #2b3c58; border-radius: 7px; cursor: pointer; transition: all .12s; }}
+  .test-card:hover {{ border-color: var(--accent); background: #1c2c47; }}
+  .test-card.selected {{ border-color: #fde047; background: #1d4ed8; color: #fff; }}
+  .test-card.done {{ opacity: 0.52; }}
+  .test-card.done .tc-title {{ text-decoration: line-through; }}
+  .tc-body {{ flex: 1; min-width: 0; }}
+  .tc-title {{ font-size: 12.5px; font-weight: 700; line-height: 1.35; }}
+  .tc-meta {{ font-size: 11px; color: #cbd5e1; margin-top: 3px; }}
+  .tbadge {{ display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; margin-left: 5px; font-weight: 700; }}
+  .tbadge.danger {{ background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }}
+  .tbadge.warn {{ background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }}
+  .tbadge.info {{ background: #1e3a5f; color: #bae6fd; border: 1px solid #38bdf8; }}
+  .tbadge.ok {{ background: #14532d; color: #bbf7d0; border: 1px solid #22c55e; }}
 </style>
 </head>
 <body>
@@ -326,7 +491,8 @@ def build():
     <option value="b5">第 5 块板</option>
     <option value="b6">第 6 块板（备用）</option>
   </select>
-  <button id="sopBtn" style="background:#7c2d12;border-color:#f97316;color:#ffedd5;">⚠️ 首板上电防冒烟 SOP</button>
+  <button id="testModeQuickBtn" style="background:#991b1b;border-color:#ef4444;color:#fee2e2;font-weight:700;">⚡ 短路/上电测试流程</button>
+  <button id="sopBtn" style="background:#7c2d12;border-color:#f97316;color:#ffedd5;">⚠️ 首板 SOP</button>
   <div class="progress-wrap">
     <span id="progText" style="font-size:12px;font-weight:600;">0 / 116</span>
     <div class="bar"><div id="progBar"></div></div>
@@ -336,30 +502,37 @@ def build():
 
 <div class="main">
   <div class="left">
-    <div class="filters">
-      <button class="st-btn active" data-stage="all">全部 (116)</button>
-      <button class="st-btn" data-stage="1">① 阻容/LED</button>
-      <button class="st-btn" data-stage="2">② 芯片/MOS/二极/电感</button>
-      <button class="st-btn" data-stage="3">③ 精密SMD座/主控</button>
-      <button class="st-btn" data-stage="4">④ 最后手焊直插</button>
-      <button class="st-btn" data-stage="pol" style="border-color:#ef4444;color:#fecaca;">🔴 仅极性/方向件</button>
-      <input type="text" id="searchBox" placeholder="搜位号 / 阻值 / 封装 / C编号...">
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tabBom">📋 贴片 BOM 清单</button>
+      <button class="mode-tab" id="tabTest">⚡ 上电与短路排查流程 (14步)</button>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th style="width:28px;">✓</th>
-            <th style="width:125px;">位号</th>
-            <th>型号 / 规格</th>
-            <th style="width:92px;">封装</th>
-            <th style="width:36px;">数</th>
-            <th style="width:74px;">立创号</th>
-          </tr>
-        </thead>
-        <tbody id="bomBody"></tbody>
-      </table>
+    <div id="bomPane" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+      <div class="filters">
+        <button class="st-btn active" data-stage="all">全部 (116)</button>
+        <button class="st-btn" data-stage="1">① 阻容/LED</button>
+        <button class="st-btn" data-stage="2">② 芯片/MOS/二极/电感</button>
+        <button class="st-btn" data-stage="3">③ 精密SMD座/主控</button>
+        <button class="st-btn" data-stage="4">④ 最后手焊直插</button>
+        <button class="st-btn" data-stage="pol" style="border-color:#ef4444;color:#fecaca;">🔴 仅极性/方向件</button>
+        <input type="text" id="searchBox" placeholder="搜位号 / 阻值 / 封装 / C编号...">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:28px;">✓</th>
+              <th style="width:125px;">位号</th>
+              <th>型号 / 规格</th>
+              <th style="width:92px;">封装</th>
+              <th style="width:36px;">数</th>
+              <th style="width:74px;">立创号</th>
+            </tr>
+          </thead>
+          <tbody id="bomBody"></tbody>
+        </table>
+      </div>
     </div>
+    <div class="test-wrap" id="testPane"></div>
   </div>
 
   <div class="right">
@@ -370,7 +543,7 @@ def build():
       <button id="toggleLabels" class="active">显示位号</button>
       <button id="togglePin1" class="active">红点标示 Pin1/阴极</button>
       <button id="hideDoneBtn">隐藏已焊</button>
-      <span class="hint" style="margin-left:auto;">滚轮缩放 · 拖拽平移 · 点击行或板面标记联动</span>
+      <span class="hint" style="margin-left:auto;">滚轮缩放 · 拖拽平移 · 点击行或测试步骤看精确表笔落点</span>
     </div>
     <div class="canvas-wrap" id="canvasWrap">
       <div id="viewport">
@@ -378,6 +551,7 @@ def build():
           <image href="data:image/jpeg;base64,{img_b64}" x="0" y="0" width="{img_w}" height="{img_h}" />
           <g id="layerMarkers"></g>
           <g id="layerHighlight"></g>
+          <g id="layerProbes"></g>
         </svg>
       </div>
     </div>
@@ -410,6 +584,8 @@ const partsByDes = Object.fromEntries(DATA.parts.map(p => [p.des, p]));
 let currentStage = 'all';
 let selectedGroupId = null;
 let selectedDes = null;
+let currentMode = 'bom'; // 'bom' | 'test'
+let selectedTestId = null;
 let showLabels = true;
 let showPin1 = true;
 let hideDone = false;
@@ -419,14 +595,157 @@ let boardId = 'b1';
 let scale = 0.6, tx = 20, ty = 20, dragging = false, sx = 0, sy = 0;
 
 function storageKey() {{ return 'esp32s3_rev2_ibom_' + boardId; }}
+function testStorageKey() {{ return 'esp32s3_rev2_test_' + boardId; }}
 function loadDone() {{
   try {{ return new Set(JSON.parse(localStorage.getItem(storageKey()) || '[]')); }}
   catch {{ return new Set(); }}
 }}
-function saveDone(set) {{
-  localStorage.setItem(storageKey(), JSON.stringify([...set]));
+function loadTestDone() {{
+  try {{ return new Set(JSON.parse(localStorage.getItem(testStorageKey()) || '[]')); }}
+  catch {{ return new Set(); }}
 }}
+function saveDone(set) {{ localStorage.setItem(storageKey(), JSON.stringify([...set])); }}
+function saveTestDone(set) {{ localStorage.setItem(testStorageKey(), JSON.stringify([...set])); }}
 let doneSet = loadDone();
+let testDoneSet = loadTestDone();
+
+function setMode(mode) {{
+  currentMode = mode;
+  document.getElementById('tabBom').classList.toggle('active', mode === 'bom');
+  document.getElementById('tabTest').classList.toggle('active', mode === 'test');
+  document.getElementById('bomPane').style.display = mode === 'bom' ? 'flex' : 'none';
+  document.getElementById('testPane').style.display = mode === 'test' ? 'block' : 'none';
+  if (mode === 'test' && !selectedTestId && DATA.testSteps.length) {{
+    selectTestStep(DATA.testSteps[3]); // Default highlight 1-1 (+3V3 vs GND!)
+  }} else {{
+    renderTestList();
+    renderMarkers();
+    renderProbes();
+  }}
+}}
+
+function renderTestList() {{
+  const pane = document.getElementById('testPane');
+  pane.innerHTML = '';
+  let lastPhase = '';
+  for (const step of DATA.testSteps) {{
+    if (step.phase !== lastPhase) {{
+      const ph = document.createElement('div');
+      ph.className = 'test-phase';
+      ph.textContent = step.phase;
+      pane.appendChild(ph);
+      lastPhase = step.phase;
+    }}
+    const card = document.createElement('div');
+    card.className = 'test-card' + (selectedTestId === step.id ? ' selected' : '') + (testDoneSet.has(step.id) ? ' done' : '');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = testDoneSet.has(step.id);
+    cb.onclick = (e) => {{
+      e.stopPropagation();
+      if (cb.checked) testDoneSet.add(step.id); else testDoneSet.delete(step.id);
+      saveTestDone(testDoneSet);
+      renderTestList();
+    }};
+    const body = document.createElement('div');
+    body.className = 'tc-body';
+    body.innerHTML = `<div class="tc-title">${{step.title}}<span class="tbadge ${{step.level}}">${{step.badge}}</span></div>` +
+      `<div class="tc-meta">仪表/方法：<b>${{step.meter}}</b> &nbsp;|&nbsp; 期望：${{step.expect}}</div>`;
+    card.append(cb, body);
+    card.onclick = () => selectTestStep(step);
+    pane.appendChild(card);
+  }}
+}}
+
+function selectTestStep(step) {{
+  selectedTestId = step.id;
+  renderTestList();
+  renderMarkers();
+  renderProbes();
+  const insp = document.getElementById('inspector');
+  const probeDesc = (step.probes || []).map(p => {{
+    const icon = p.kind === 'blk' ? '⚫' : (p.kind === 'red' ? '🔴' : '🟡');
+    return `${{icon}} <b>${{p.label}}</b> (${{p.x_mm}}, ${{p.y_mm}}mm)`;
+  }}).join(' &nbsp;&nbsp; ');
+  insp.innerHTML = `
+    <div class="title">${{step.title}}</div>
+    <div><b>表笔 / 检查落点：</b>${{probeDesc}}</div>
+    <div style="margin-top:3px;"><b>测试方法：</b>${{step.meter}} &nbsp;|&nbsp; <b>正常判断：</b>${{step.expect}}</div>
+    <div class="warn" style="margin-top:6px;">💡 <b>操作说明：</b>${{step.detail}}</div>
+  `;
+}}
+
+function renderProbes() {{
+  const ns = 'http://www.w3.org/2000/svg';
+  const gP = document.getElementById('layerProbes');
+  gP.innerHTML = '';
+  if (currentMode !== 'test' || !selectedTestId) return;
+  const step = DATA.testSteps.find(s => s.id === selectedTestId);
+  if (!step || !step.probes || !step.probes.length) return;
+
+  // Draw dashed probe connection line if black + red probes both exist
+  const blk = step.probes.find(p => p.kind === 'blk');
+  const reds = step.probes.filter(p => p.kind !== 'blk');
+  if (blk && reds.length) {{
+    for (const r of reds) {{
+      const ln = document.createElementNS(ns, 'line');
+      ln.setAttribute('x1', blk.px); ln.setAttribute('y1', blk.py);
+      ln.setAttribute('x2', r.px); ln.setAttribute('y2', r.py);
+      ln.setAttribute('stroke', '#f8fafc');
+      ln.setAttribute('stroke-width', 3);
+      ln.setAttribute('stroke-dasharray', '10 6');
+      ln.setAttribute('opacity', '0.85');
+      gP.appendChild(ln);
+    }}
+  }}
+
+  for (const pr of step.probes) {{
+    const fill = pr.kind === 'blk' ? '#0f172a' : (pr.kind === 'red' ? '#dc2626' : '#f59e0b');
+    const stroke = pr.kind === 'blk' ? '#f8fafc' : (pr.kind === 'red' ? '#fef08a' : '#fef08a');
+
+    // Outer pulsing target ring
+    const ring = document.createElementNS(ns, 'circle');
+    ring.setAttribute('cx', pr.px); ring.setAttribute('cy', pr.py);
+    ring.setAttribute('r', 22);
+    ring.setAttribute('fill', pr.kind === 'blk' ? 'rgba(15,23,42,0.45)' : (pr.kind === 'red' ? 'rgba(239,68,68,0.35)' : 'rgba(245,158,11,0.32)'));
+    ring.setAttribute('stroke', stroke);
+    ring.setAttribute('stroke-width', 4);
+    ring.classList.add('marker-pulse');
+    gP.appendChild(ring);
+
+    // Crosshair center dot
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', pr.px); dot.setAttribute('cy', pr.py);
+    dot.setAttribute('r', 7);
+    dot.setAttribute('fill', fill);
+    dot.setAttribute('stroke', '#fff');
+    dot.setAttribute('stroke-width', 2.5);
+    gP.appendChild(dot);
+
+    // Clear pill label above probe point
+    const txtW = Math.max(110, pr.label.length * 14 + 20);
+    const ly = pr.py < 70 ? pr.py + 32 : pr.py - 34;
+    const lx = Math.max(txtW/2 + 8, Math.min(DATA.imgW - txtW/2 - 8, pr.px));
+
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', lx - txtW/2); rect.setAttribute('y', ly - 15);
+    rect.setAttribute('width', txtW); rect.setAttribute('height', 26);
+    rect.setAttribute('rx', 6);
+    rect.setAttribute('fill', fill);
+    rect.setAttribute('stroke', stroke);
+    rect.setAttribute('stroke-width', 2);
+    gP.appendChild(rect);
+
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', lx); t.setAttribute('y', ly + 3);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('font-size', 15);
+    t.setAttribute('font-weight', '800');
+    t.setAttribute('fill', '#ffffff');
+    t.textContent = pr.label;
+    gP.appendChild(t);
+  }}
+}}
 
 function updateProgress() {{
   const total = DATA.parts.length;
@@ -505,8 +824,9 @@ function renderMarkers() {{
   gBase.innerHTML = '';
   gHi.innerHTML = '';
 
-  const selGroup = DATA.groups.find(g => g.id === selectedGroupId);
-  const selSet = new Set(selGroup ? selGroup.designators : []);
+  const selGroup = currentMode === 'bom' ? DATA.groups.find(g => g.id === selectedGroupId) : null;
+  const selTest = currentMode === 'test' ? DATA.testSteps.find(s => s.id === selectedTestId) : null;
+  const selSet = new Set(selTest ? selTest.refs : (selGroup ? selGroup.designators : []));
 
   for (const p of DATA.parts) {{
     const isDone = doneSet.has(p.des);
@@ -594,15 +914,20 @@ document.querySelectorAll('.st-btn').forEach(btn => {{
   }};
 }});
 document.getElementById('searchBox').oninput = renderTable;
+document.getElementById('tabBom').onclick = () => setMode('bom');
+document.getElementById('tabTest').onclick = () => setMode('test');
+document.getElementById('testModeQuickBtn').onclick = () => setMode('test');
 document.getElementById('boardSel').onchange = (e) => {{
   boardId = e.target.value;
   doneSet = loadDone();
-  updateProgress(); renderTable(); renderMarkers();
+  testDoneSet = loadTestDone();
+  updateProgress(); renderTable(); renderTestList(); renderMarkers(); renderProbes();
 }};
 document.getElementById('resetBoardBtn').onclick = () => {{
-  if (confirm('确定清空当前所选板子的勾选进度吗？')) {{
+  if (confirm('确定清空当前所选板子的焊接与测试勾选进度吗？')) {{
     doneSet = new Set(); saveDone(doneSet);
-    updateProgress(); renderTable(); renderMarkers();
+    testDoneSet = new Set(); saveTestDone(testDoneSet);
+    updateProgress(); renderTable(); renderTestList(); renderMarkers(); renderProbes();
   }}
 }};
 document.getElementById('zoomIn').onclick = () => {{ scale *= 1.25; applyTransform(); }};
@@ -639,7 +964,9 @@ window.addEventListener('mouseup', () => {{ dragging = false; }});
 window.addEventListener('resize', fitView);
 updateProgress();
 renderTable();
+renderTestList();
 renderMarkers();
+renderProbes();
 setTimeout(fitView, 50);
 </script>
 </body>
