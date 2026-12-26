@@ -245,6 +245,226 @@ static void testEpaperRail() {
 }
 
 // ---------------------------------------------------------------------------
+// 5B. Full SSD1680 / SSD1683 E-Paper Real-Screen Refresh Test
+//     Matches user's exact 3 panels from esp-fleet-hub/hal_epd.c:
+//       1 : 2.13" BW  122x250 (RAM 128x250) GDEY0213B74
+//       2 : 2.13" BWR 122x250 (RAM 128x250) GDEY0213Z98 / FPC-A002
+//       3 : 4.2"  BWR 400x300               GDEY042Z98
+// ---------------------------------------------------------------------------
+enum EpdPanelKind {
+  EPD_213_BW = 0,
+  EPD_213_BWR = 1,
+  EPD_420_BWR = 2,
+};
+
+struct EpdSpec {
+  const char* name;
+  uint16_t ramW;
+  uint16_t visW;
+  uint16_t visH;
+  bool hasRed;
+  uint8_t sleepArg;
+  uint8_t pwrOffOpt;
+};
+
+static const EpdSpec EPD_SPECS[3] = {
+    {"2.13\" BW (GDEY0213B74 122x250)", 128, 122, 250, false, 0x01, 0x83},
+    {"2.13\" BWR (GDEY0213Z98 122x250)", 128, 122, 250, true,  0x01, 0x83},
+    {"4.2\" BWR (GDEY042Z98 400x300)",  400, 400, 300, true,  0x11, 0xC3},
+};
+
+static EpdPanelKind lastEpdPanel = EPD_213_BWR;
+
+static void epdSendCmd(uint8_t cmd) {
+  digitalWrite(PIN_EPD_DC, LOW);
+  digitalWrite(PIN_EPD_CS, LOW);
+  spiBus.transfer(cmd);
+  digitalWrite(PIN_EPD_CS, HIGH);
+}
+
+static void epdSendData(uint8_t data) {
+  digitalWrite(PIN_EPD_DC, HIGH);
+  digitalWrite(PIN_EPD_CS, LOW);
+  spiBus.transfer(data);
+  digitalWrite(PIN_EPD_CS, HIGH);
+}
+
+static void epdSendBuf(const uint8_t* buf, size_t len) {
+  digitalWrite(PIN_EPD_DC, HIGH);
+  digitalWrite(PIN_EPD_CS, LOW);
+  spiBus.writeBytes(buf, len);
+  digitalWrite(PIN_EPD_CS, HIGH);
+}
+
+static bool epdWaitBusy(const char* stage, uint32_t timeoutMs) {
+  uint32_t t0 = millis();
+  delay(5);
+  while (digitalRead(PIN_EPD_BUSY) == HIGH) {
+    if (millis() - t0 >= timeoutMs) {
+      Serial.printf("  [WARN] BUSY timeout (%lu ms) at %s (GPIO%d stuck HIGH! Check SW4 0.47R, FPC seating, Q3/L3/Q2/D2-D4)\n",
+                    (unsigned long)timeoutMs, stage, PIN_EPD_BUSY);
+      return false;
+    }
+    delay(15);
+  }
+  Serial.printf("  -> %s ready in %lu ms\n", stage, (unsigned long)(millis() - t0));
+  return true;
+}
+
+static void epdSetWindow(uint16_t ramW, uint16_t visH) {
+  uint8_t xEnd = static_cast<uint8_t>((ramW / 8) - 1);
+  uint16_t yEnd = visH - 1;
+  epdSendCmd(0x11); epdSendData(0x03); // X inc, Y inc
+  epdSendCmd(0x44); epdSendData(0x00); epdSendData(xEnd);
+  epdSendCmd(0x45); epdSendData(0x00); epdSendData(0x00);
+  epdSendData(static_cast<uint8_t>(yEnd & 0xFF));
+  epdSendData(static_cast<uint8_t>(yEnd >> 8));
+  epdSendCmd(0x4E); epdSendData(0x00);
+  epdSendCmd(0x4F); epdSendData(0x00); epdSendData(0x00);
+}
+
+static void runEpdPatternTest(EpdPanelKind kind, bool clearWhiteOnly) {
+  lastEpdPanel = kind;
+  const EpdSpec& sp = EPD_SPECS[kind];
+  const size_t stride = sp.ramW / 8;
+  const size_t bufLen = stride * sp.visH;
+
+  Serial.printf("\n[TEST] E-Paper %s -> %s...\n",
+                sp.name, clearWhiteOnly ? "CLEAR WHITE" : "COLOR/PATTERN DEMO");
+
+  pinMode(PIN_SD_CS, OUTPUT);  digitalWrite(PIN_SD_CS, HIGH);
+  pinMode(PIN_TFT_CS, OUTPUT); digitalWrite(PIN_TFT_CS, HIGH);
+  pinMode(PIN_EPD_PWR_EN, OUTPUT);
+  pinMode(PIN_EPD_CS, OUTPUT);  digitalWrite(PIN_EPD_CS, HIGH);
+  pinMode(PIN_EPD_DC, OUTPUT);  digitalWrite(PIN_EPD_DC, LOW);
+  pinMode(PIN_EPD_RST, OUTPUT); digitalWrite(PIN_EPD_RST, HIGH);
+  pinMode(PIN_EPD_BUSY, INPUT);
+
+  // 1. Power ON EPD_3V3 via Q3 (GPIO47 LOW)
+  digitalWrite(PIN_EPD_PWR_EN, EPD_PWR_ON);
+  delay(60);
+
+  uint8_t* bwBuf = static_cast<uint8_t*>(malloc(bufLen));
+  uint8_t* redBuf = static_cast<uint8_t*>(malloc(bufLen));
+  if (!bwBuf || !redBuf) {
+    Serial.println("  [FAIL] Buffer alloc failed!");
+    free(bwBuf); free(redBuf);
+    digitalWrite(PIN_EPD_PWR_EN, EPD_PWR_OFF);
+    return;
+  }
+
+  // White background: BW=0xFF (1=White, 0=Black), RED=0x00 (1=Red, 0=None)
+  memset(bwBuf, 0xFF, bufLen);
+  memset(redBuf, 0x00, bufLen);
+
+  auto setPx = [&](int x, int y, uint8_t color) {
+    // color: 0=White, 1=Black, 2=Red
+    if (x < 0 || y < 0 || x >= static_cast<int>(sp.visW) || y >= static_cast<int>(sp.visH)) return;
+    if (color == 2 && !sp.hasRed) color = 1;
+    size_t idx = static_cast<size_t>(y) * stride + static_cast<size_t>(x >> 3);
+    uint8_t bit = static_cast<uint8_t>(0x80U >> (x & 7));
+    if (color == 0) { bwBuf[idx] |= bit;  redBuf[idx] &= static_cast<uint8_t>(~bit); }
+    else if (color == 1) { bwBuf[idx] &= static_cast<uint8_t>(~bit); redBuf[idx] &= static_cast<uint8_t>(~bit); }
+    else { bwBuf[idx] |= bit;  redBuf[idx] |= bit; }
+  };
+
+  if (!clearWhiteOnly) {
+    // Crisp outer border (4px black), inner red border, 3 horizontal test zones:
+    // Top third: Black/White checkerboard; Mid third: Solid Red (or Striped BW); Bottom third: White + bold Black/Red bars
+    for (int y = 0; y < sp.visH; ++y) {
+      for (int x = 0; x < sp.visW; ++x) {
+        if (x < 4 || x >= sp.visW - 4 || y < 4 || y >= sp.visH - 4) {
+          setPx(x, y, 1);
+        } else if (x < 8 || x >= sp.visW - 8 || y < 8 || y >= sp.visH - 8) {
+          setPx(x, y, sp.hasRed ? 2 : 0);
+        } else if (y < sp.visH / 3) {
+          // Checkerboard 16x16
+          bool blk = (((x / 16) + (y / 16)) & 1) == 0;
+          setPx(x, y, blk ? 1 : 0);
+        } else if (y < (sp.visH * 2) / 3) {
+          // Red band with white center box (or Black/White bars on BW panel)
+          bool centerBox = (x > sp.visW / 4 && x < (sp.visW * 3) / 4 &&
+                            y > sp.visH / 3 + 16 && y < (sp.visH * 2) / 3 - 16);
+          if (sp.hasRed) {
+            setPx(x, y, centerBox ? 0 : 2);
+          } else {
+            setPx(x, y, centerBox ? 1 : 0);
+          }
+        } else {
+          // Bottom third: vertical black & red calibration stripes
+          int stripe = (x / 12) % 3;
+          setPx(x, y, stripe == 0 ? 1 : (stripe == 1 ? (sp.hasRed ? 2 : 0) : 0));
+        }
+      }
+    }
+  }
+
+  spiBus.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, PIN_EPD_CS);
+  spiBus.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
+
+  uint32_t tStart = millis();
+  // HW Reset
+  digitalWrite(PIN_EPD_RST, HIGH); delay(10);
+  digitalWrite(PIN_EPD_RST, LOW);  delay(20);
+  digitalWrite(PIN_EPD_RST, HIGH); delay(20);
+  bool ok = epdWaitBusy("hw_reset", 1500);
+
+  // SW Reset
+  epdSendCmd(0x12);
+  delay(12);
+  ok = epdWaitBusy("sw_reset", 1500) && ok;
+
+  // Driver Output Control
+  uint16_t gates = sp.visH - 1;
+  epdSendCmd(0x01);
+  epdSendData(static_cast<uint8_t>(gates & 0xFF));
+  epdSendData(static_cast<uint8_t>(gates >> 8));
+  epdSendData(0x00);
+
+  // Border Waveform
+  epdSendCmd(0x3C); epdSendData(0x05);
+
+  if (kind != EPD_420_BWR) {
+    epdSendCmd(0x21); epdSendData(0x00); epdSendData(0x80);
+  }
+
+  // Internal Temperature Sensor
+  epdSendCmd(0x18); epdSendData(0x80);
+
+  // Write RAM
+  epdSetWindow(sp.ramW, sp.visH);
+  epdSendCmd(0x24);
+  epdSendBuf(bwBuf, bufLen);
+
+  epdSetWindow(sp.ramW, sp.visH);
+  epdSendCmd(0x26);
+  epdSendBuf(sp.hasRed ? redBuf : bwBuf, bufLen);
+
+  // Full Refresh (0xF7)
+  Serial.printf("  -> Triggering full refresh (%s)...\n", sp.hasRed ? "B/W/R ~15-20s" : "B/W ~2-4s");
+  epdSendCmd(0x22); epdSendData(0xF7);
+  epdSendCmd(0x20);
+  ok = epdWaitBusy("full_refresh", sp.hasRed ? 25000 : 12000) && ok;
+
+  // Power off booster & deep sleep
+  epdSendCmd(0x22); epdSendData(sp.pwrOffOpt);
+  epdSendCmd(0x20);
+  epdWaitBusy("power_off", 2500);
+  epdSendCmd(0x10); epdSendData(sp.sleepArg);
+  delay(20);
+
+  spiBus.endTransaction();
+  free(bwBuf);
+  free(redBuf);
+
+  // Cut EPD_3V3 rail cleanly after sleep
+  digitalWrite(PIN_EPD_PWR_EN, EPD_PWR_OFF);
+
+  Serial.printf("  [%s] E-Paper refresh finished in %lu ms! Check screen visually.\n",
+                ok ? "PASS" : "WARN", (unsigned long)(millis() - tStart));
+}
+
+// ---------------------------------------------------------------------------
 // 6. SPI TFT (J4) RDID Probe (0x04)
 // ---------------------------------------------------------------------------
 static void testSpiTftProbe() {
@@ -325,6 +545,10 @@ static void printMenu() {
   Serial.println("  i : I2C bus scan (GPIO8 SDA / GPIO9 SCL)");
   Serial.println("  d : MicroSD TF-01A mount & R/W test (J10)");
   Serial.println("  e : E-Paper Q3 power switch test (GPIO47 LOW=ON)");
+  Serial.println("  1 : E-Paper 2.13\" BW  (GDEY0213B74 122x250) pattern test");
+  Serial.println("  2 : E-Paper 2.13\" BWR (GDEY0213Z98 122x250) 3-color test");
+  Serial.println("  3 : E-Paper 4.2\"  BWR (GDEY042Z98  400x300) 3-color test");
+  Serial.println("  0 : E-Paper clear WHITE (uses last selected panel 1/2/3)");
   Serial.println("  t : SPI TFT RDID (0x04) probe (J4)");
   Serial.println("  b : Backlight PWM ramp (GPIO39; keep J12 open if no RGB40!)");
   Serial.println("  u : UART1 loopback test (J23 TX16<->RX17)");
@@ -391,6 +615,10 @@ void loop() {
       case 'i': case 'I': testI2cScan(); break;
       case 'd': case 'D': testMicroSd(); break;
       case 'e': case 'E': testEpaperRail(); break;
+      case '1': runEpdPatternTest(EPD_213_BW, false); break;
+      case '2': runEpdPatternTest(EPD_213_BWR, false); break;
+      case '3': runEpdPatternTest(EPD_420_BWR, false); break;
+      case '0': runEpdPatternTest(lastEpdPanel, true); break;
       case 't': case 'T': testSpiTftProbe(); break;
       case 'b': case 'B': testBacklightPwm(); break;
       case 'u': case 'U': testUart1Loopback(); break;
